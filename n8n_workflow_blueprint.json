@@ -1,0 +1,187 @@
+{
+  "meta": {
+    "instanceId": "local-instance"
+  },
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "webhook-leads",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "e0e271a3-2ee0-449e-8c38-51f7d2f9543e",
+      "name": "Webhook: Formulario Web",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        100,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Codigo disenado para el nodo 'Code' de n8n.\n// Normaliza texto, valida correos corporativos y calcula scoring de leads.\n\nconst dominiosPersonales = [\n    'gmail.com',\n    'yahoo.com',\n    'hotmail.com',\n    'outlook.com',\n    'live.com',\n    'icloud.com'\n];\n\nreturn items.map(item => {\n    // Extraer datos de body si vienen de un Webhook, o usar la raiz si ya estan planos\n    const datos = item.json.body || item.json;\n    \n    const nombreOriginal = datos.nombre || '';\n    const email = datos.email || '';\n    const tamanoEmpresa = parseInt(datos.tamano_empresa) || 1;\n    const telefono = datos.telefono || '';\n    \n    // Capitalizar nombre\n    const nombreNormalizado = nombreOriginal\n        .toLowerCase()\n        .split(' ')\n        .map(palabra => palabra.charAt(0).toUpperCase() + palabra.slice(1))\n        .join(' ');\n\n    const partesEmail = email.split('@');\n    const dominio = partesEmail.length === 2 ? partesEmail[1].toLowerCase() : '';\n    const esPersonal = dominiosPersonales.includes(dominio);\n    const tipoEmail = esPersonal ? 'personal' : 'corporativo';\n\n    // Calcular Scoring\n    let score = 0;\n    if (tamanoEmpresa > 500) score += 3;\n    else if (tamanoEmpresa > 100) score += 2;\n    else if (tamanoEmpresa > 10) score += 1;\n\n    if (!esPersonal) score += 2;\n\n    let prioridad = 'baja';\n    if (score >= 4) prioridad = 'alta';\n    else if (score >= 2) prioridad = 'media';\n\n    return {\n        json: {\n            nombre: nombreNormalizado,\n            email: email,\n            telefono: telefono,\n            tamano_empresa: tamanoEmpresa,\n            dominio: dominio,\n            tipo_email: tipoEmail,\n            score_prioridad: score,\n            prioridad: prioridad\n        }\n    };\n});"
+      },
+      "id": "18f5f6b2-cc31-4db8-b5b8-d21ffcd90d33",
+      "name": "Code: Limpieza y Scoring",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        300,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Codigo para normalizar el telefono en JavaScript usando Regex\nfunction normalizarTelefono(telefonoSucio, codigoPaisDefecto = \"34\") {\n    if (!telefonoSucio) return \"\";\n    let telefono = String(telefonoSucio).trim();\n    const tienePrefijoMas = telefono.startsWith('+');\n    const digitos = telefono.replace(/[^\\d]/g, '');\n    if (!digitos) return \"\";\n    if (tienePrefijoMas) return `+${digitos}`;\n    if (digitos.length === 11 && digitos.startsWith(codigoPaisDefecto)) {\n        return `+${digitos}`;\n    }\n    return `+${codigoPaisDefecto}${digitos}`;\n}\n\nreturn items.map(item => {\n    const datos = item.json;\n    const telefonoOriginal = datos.telefono || '';\n    const telefonoLimpio = normalizarTelefono(telefonoOriginal);\n    return {\n        json: {\n            ...datos,\n            telefono: telefonoLimpio\n        }\n    };\n});"
+      },
+      "id": "python-normalization-node-id",
+      "name": "Code: Normalizar Telefono",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Simula la creacion de un contacto en HubSpot\nreturn items.map(item => {\n    const datos = item.json;\n    return {\n        json: {\n            ...datos,\n            hubspot_contact_id: \"hs_\" + Math.floor(Math.random() * 10000000),\n            hubspot_status: \"created_successfully\"\n        }\n    };\n});"
+      },
+      "id": "mock-hubspot-id",
+      "name": "Code: Mock HubSpot",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Simula el envio de un correo electronico de bienvenida a traves de Gmail\nreturn items.map(item => {\n    const datos = item.json;\n    return {\n        json: {\n            ...datos,\n            gmail_status: \"sent\",\n            gmail_recipient: datos.email,\n            gmail_subject: \"Bienvenido a nuestra plataforma\",\n            gmail_body: `Hola ${datos.nombre}, gracias por tu interes. Un asesor se pondra en contacto contigo pronto.`\n        }\n    };\n});"
+      },
+      "id": "mock-gmail-id",
+      "name": "Code: Mock Gmail",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Simula la creacion de una tarea en Notion\nreturn items.map(item => {\n    const datos = item.json;\n    return {\n        json: {\n            ...datos,\n            notion_page_id: \"notion_\" + Math.floor(Math.random() * 10000000),\n            notion_status: \"task_created\",\n            notion_title: `Seguimiento: ${datos.nombre}`\n        }\n    };\n});"
+      },
+      "id": "mock-notion-id",
+      "name": "Code: Mock Notion",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Simula el envio de una alerta al canal de Slack\nreturn items.map(item => {\n    const datos = item.json;\n    return {\n        json: {\n            ...datos,\n            slack_status: \"alert_posted\",\n            slack_channel: \"#ventas-alertas\",\n            slack_message: `Nuevo Lead Procesado: ${datos.nombre} - Prioridad: ${datos.prioridad.toUpperCase()}`\n        }\n    };\n});"
+      },
+      "id": "mock-slack-id",
+      "name": "Code: Mock Slack",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "allIncomingItems",
+        "options": {}
+      },
+      "id": "respond-to-webhook-id",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1500,
+        240
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook: Formulario Web": {
+      "main": [
+        [
+          {
+            "node": "Code: Limpieza y Scoring",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Limpieza y Scoring": {
+      "main": [
+        [
+          {
+            "node": "Code: Normalizar Telefono",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Normalizar Telefono": {
+      "main": [
+        [
+          {
+            "node": "Code: Mock HubSpot",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Mock HubSpot": {
+      "main": [
+        [
+          {
+            "node": "Code: Mock Gmail",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Mock Gmail": {
+      "main": [
+        [
+          {
+            "node": "Code: Mock Notion",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Mock Notion": {
+      "main": [
+        [
+          {
+            "node": "Code: Mock Slack",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code: Mock Slack": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
